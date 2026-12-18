@@ -2,7 +2,7 @@
 
 ENSEA 3ESE — Cours Linux/SoC-FPGA (2026-2027)
 
-**Auteurs :** Wejden Hazami, Roua Jaouedi
+**Auteurs :** Wejden Hazami, Roua Jaouadi
 
 **Carte :** Terasic DE10-Nano, révision E (Cyclone V SoC `5CSEBA6U23I7` : 2 cœurs ARM Cortex-A9 + FPGA)
 
