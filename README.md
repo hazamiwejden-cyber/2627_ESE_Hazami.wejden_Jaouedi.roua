@@ -1,12 +1,11 @@
 # TP Linux embarqué sur SoC-FPGA — DE10-Nano
 
-ENSEA 3ESE — Cours Linux/SoC-FPGA (2026-2027)
+ENSEA 3ESE — TP SoC-FPGA (2026-2027)
 
-**Auteurs :** Wejden Hazami, Roua Jaouedi
+**Elaboré par:** Wejden Hazami, Roua Jaouadi
 
-**Carte :** Terasic DE10-Nano, révision E (Cyclone V SoC `5CSEBA6U23I7` : 2 cœurs ARM Cortex-A9 + FPGA)
+**Carte :** Terasic DE10-Nano, révision E 
 
-**Outils :** PC sous EndeavourOS, compilateur croisé ARM GNU 15.2, noyau `linux-socfpga` 7.0, Debian 13 *trixie*, Quartus Prime Lite 25.1
 
 ---
 
@@ -20,7 +19,15 @@ ENSEA 3ESE — Cours Linux/SoC-FPGA (2026-2027)
 ---
 # TP1 : Mise en place du système
 
-**Objectif :** construire un système Linux complet *from scratch* et le faire démarrer sur la DE10-Nano.
+**Objectif :** construire un système Linux embarqué complet pour la DE10-Nano (Cyclone V SoC, ARM Cortex-A9) et le faire démarrer depuis la carte SD.
+
+**Réalisé :**
+- **Chaîne de compilation croisée** : toolchain ARM GNU 15.2 (`arm-none-linux-gnueabihf`, hôte x86_64 → cible ARMv7 hard-float), utilisée via la variable `CROSS_COMPILE`.
+- **Bootloader** : U-Boot `v2021.07` compilé (`socfpga_de10_nano_defconfig`) → `u-boot-with-spl.sfp` (SPL + U-Boot). `distro_bootcmd` modifié pour charger `soc_system.rbf` et programmer le FPGA avant le démarrage de Linux ; adresse MAC fixée dans `socfpga_common.h`.
+- **Noyau** : `linux-socfpga` branche `socfpga-7.0` (`socfpga_defconfig` + overlay FS, configfs, version sans suffixe git) → `zImage` + device tree `socfpga_cyclone5_de0_nano_soc.dtb`.
+- **Root filesystem** : Debian 13 *trixie* armhf, construit avec `debootstrap` en deux étages (le 2e dans un `chroot` grâce à `qemu-arm-static`), configuré (hostname `de10-wh`, `fstab`, DHCP sur `end0`, login série `ttyS0`, serveur ssh) → archive `rootfs.tar.bz2` de 182 Mo.
+- **Image SD** de 2 Go en 3 partitions : p3 brute de 1 Mo (type `a2`, U-Boot), p1 FAT32 de 254 Mo (noyau, `.dtb`, `extlinux/extlinux.conf`), p2 ext4 (rootfs). Écrite sur la carte avec `dd`.
+- **Validation** : démarrage complet observé sur la console série (minicom, 115200 bauds) jusqu'au login ; `uname -a` → `7.0.0+ armv7l` ; IP obtenue par DHCP ; accès Internet (`ping`) ; programme `hello world` compilé avec `gcc` sur la carte et exécuté.
 
 Le démarrage d'un SoC Cyclone V se fait en plusieurs étapes, chacune chargeant la suivante :
 
@@ -28,7 +35,7 @@ Le démarrage d'un SoC Cyclone V se fait en plusieurs étapes, chacune chargeant
 BootROM (dans la puce) → Preloader (SPL) → U-Boot → Noyau Linux → init (rootfs)
 ```
 
-Le TP consiste à fabriquer chaque élément sur le PC (x86), par **compilation croisée**, puis à les ranger sur une carte SD :
+Le TP consiste à fabriquer chaque élément sur le PC (x86) avec le compilateur gcc pour ARM (variable CROSS_COMPILE, option ARCH=arm), puis à les ranger sur une carte SD
 
 | Élément | Fichier produit | Partition SD |
 |---|---|---|
@@ -38,32 +45,48 @@ Le TP consiste à fabriquer chaque élément sur le PC (x86), par **compilation 
 
 Toutes les commandes sont lancées dans le dossier de travail `~/emb`.
 
-## 1. Compilateur croisé
+## 1. Récupérer le bon compilateur
+1. Créez un dossier de travail :
 
 ```bash
-mkdir emb && cd emb
-wget https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-linux-gnueabihf.tar.xz
+mkdir emb
+cd emb
+```
+
+2. Créez un fichier `.gitignore` (au même niveau que `emb`) et ajoutez-y la ligne suivante, pour que git ignore ce dossier volumineux :
+
+```bash
+emb/
+```
+
+3. Téléchargez le compilateur gcc pour ARM :
+
+```bash
+#wget https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-linux-gnueabihf.tar.xz
+
 tar -xvf arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-linux-gnueabihf.tar.xz
+
 rm arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-linux-gnueabihf.tar.xz
+
 export CROSS_COMPILE=$PWD/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-linux-gnueabihf/bin/arm-none-linux-gnueabihf-
 ```
 
-Nom de la chaîne de compilation `x86_64-arm-none-linux-gnueabihf` : elle **tourne** sur un PC x86_64 et **produit** du code ARM pour Linux, avec l'ABI GNU EABI *hard float* (calculs flottants sur le FPU matériel).
-
 **Q4 — Que fait `wget` ?**
-`wget` télécharge un fichier depuis une URL (HTTP, HTTPS, FTP) et l'enregistre dans le dossier courant.
+Il télécharge un fichier depuis Internet à partir de son URL et l'enregistre dans le dossier courant.
 
 **Q5 — Que signifient les paramètres `-xvf` de `tar` ?**
-- `x` : *extract*, extraire l'archive ;
-- `v` : *verbose*, afficher chaque fichier extrait ;
-- `f` : *file*, le nom du fichier d'archive suit.
+- `x` : extraire l'archive
+- `v` : afficher les fichiers pendant l'extraction
+- `f` : le nom du fichier d'archive suit
 
 **Q6 — Quel type d'objet est `CROSS_COMPILE` ? Pourquoi finit-il par un tiret ?**
-C'est une **variable d'environnement** : `export` la rend visible par les programmes lancés depuis ce terminal, dont `make`. Elle se termine par un tiret car c'est un **préfixe** : les Makefiles de U-Boot et du noyau y ajoutent le nom de chaque outil (`$(CROSS_COMPILE)gcc`, `$(CROSS_COMPILE)ld`, `$(CROSS_COMPILE)objcopy`...), ce qui donne `arm-none-linux-gnueabihf-gcc`, etc.
+C'est une variable d'environnement. Grâce à `export`, `make` peut la lire.
+Elle finit par un tiret car c'est un préfixe : `make` ajoute derrière le nom de l'outil (`gcc`, `ld`…), ce qui donne `arm-none-linux-gnueabihf-gcc`.
+Elle disparaît quand on ferme le terminal : il faut refaire l'`export` dans chaque nouveau terminal.
 
 > La variable est perdue à la fermeture du terminal : l'`export` doit être refait dans chaque nouveau terminal.
 
-## 2. Bootloader U-Boot
+## 2. Construire le bootloader (U-Boot)
 
 ```bash
 git clone --depth 1 -b v2021.07 https://github.com/u-boot/u-boot.git
@@ -72,26 +95,47 @@ cd u-boot
 
 (`--depth 1 -b v2021.07` télécharge directement la bonne version, sans tout l'historique : équivalent plus rapide de `git clone` + `git checkout v2021.07`.)
 
-### Programmation automatique du FPGA
+#### Configurer U-Boot pour configurer automatiquement le FPGA au démarrage
 
-Dans `include/config_distro_bootcmd.h`, la commande `distro_bootcmd` est modifiée pour que U-Boot :
-1. exécute `u-boot.scr` s'il existe sur la partition FAT ;
-2. sinon, charge `soc_system.rbf` en RAM (`0x2000000`) et **programme le FPGA** (`fpga load`) ;
-3. puis démarre Linux normalement.
+Dans `include/config_distro_bootcmd.h`, nous avons modifié `distro_bootcmd` comme indiqué dans le sujet. Au démarrage, U-Boot :
+1. exécute `u-boot.scr` s'il est présent sur la partition FAT ;
+2. sinon, charge `soc_system.rbf` en RAM à l'adresse `0x2000000` et programme le FPGA avec `fpga load 0 0x2000000 0x700000` ;
+3. sinon, affiche un message d'erreur ;
+4. puis démarre Linux normalement.
 
-Les interrupteurs **MSEL** sont sur **ON** pour que le FPGA soit configuré par le HPS.
+## Configuration de la carte
 
-### Adresse MAC fixe
+Les interrupteurs MSEL sont sur la position ON, pour que le FPGA soit configuré par le HPS (le processeur ARM).
+
+#### Définir une adresse MAC
+
+Cette section sert à fixer une adresse MAC. Sans ça, on aurait une adresse MAC aléatoire à chaque démarrage.
+
+**Q1 — Quels seraient les risques ?**
+Le serveur DHCP attribue l'adresse IP en fonction de l'adresse MAC. Avec une MAC aléatoire, la carte recevrait une adresse IP différente à chaque démarrage : il faudrait la rechercher à chaque fois pour s'y connecter en SSH. Deux cartes pourraient aussi tirer la même MAC, ce qui crée un conflit sur le réseau.
+
+Dans le dossier `u-boot`, nous avons compilé et exécuté l'outil de génération d'adresse MAC :
 
 ```bash
 make -C tools gen_eth_addr
 ./tools/gen_eth_addr
 ```
 
-L'adresse obtenue est ajoutée dans `include/configs/socfpga_common.h` :
+Puis nous avons ajouté la ligne `ethaddr` dans `include/configs/socfpga_common.h` (sans oublier le `\0` et le `\`) :
 
-```c
-"ethaddr=XX:XX:XX:XX:XX:XX\0" \
+```C
+```C
+#define CONFIG_EXTRA_ENV_SETTINGS \
+	"fdtfile=" CONFIG_DEFAULT_FDT_FILE "\0" \
+	"bootm_size=0xa000000\0" \
+	"kernel_addr_r="__stringify(CONFIG_SYS_LOAD_ADDR)"\0" \
+	"fdt_addr_r=0x02000000\0" \
+	"scriptaddr=0x02100000\0" \
+	"pxefile_addr_r=0x02200000\0" \
+	"ramdisk_addr_r=0x02300000\0" \
+	"socfpga_legacy_reset_compat=1\0" \
+	"ethaddr=26:f0:5e:45:1d:d8\0" \
+	BOOTENV
 ```
 
 **Q — Quels seraient les risques d'une adresse MAC aléatoire ?**
@@ -109,8 +153,7 @@ make ARCH=arm -j 8
 
 Résultat : `u-boot-with-spl.sfp`, qui contient le **SPL** (*Secondary Program Loader*, qui initialise la RAM DDR) et **U-Boot**.
 
-## 3. Noyau Linux
-
+## 3. Compiler le Kernel
 ```bash
 git clone --depth 1 -b socfpga-7.0 https://github.com/altera-opensource/linux-socfpga.git
 cd linux-socfpga
@@ -131,8 +174,7 @@ Options modifiées dans `menuconfig` :
 - **Automatically append version information** (désactivée) : sinon, le noyau ajoute à sa chaîne de version des informations issues de git. Un module ne se charge que si sa version (`vermagic`) correspond **exactement** à celle du noyau : on garde donc une version stable et maîtrisée pour les modules compilés à part (TP2).
 - **Overlay filesystem** : permet de **superposer** deux systèmes de fichiers (une couche en lecture seule et une couche modifiable) et d'en voir le résultat combiné.
 - **configfs** : système de fichiers virtuel qui permet à l'espace utilisateur de **créer et configurer des objets du noyau** en manipulant des fichiers et des dossiers. Il sert notamment à charger des *device tree overlays* (description de matériel FPGA) sans redémarrer.
-## 4. Root File System Debian
-
+## 4. Construire le Root File System Debian
 ### Premier et second étages
 
 ```bash
@@ -199,8 +241,7 @@ sudo tar -cjpf ../rootfs.tar.bz2 .
 ```
 
 `-c` crée l'archive, `-j` la compresse en bzip2, `-p` conserve les permissions (indispensable pour un système Linux), `.` = tout le contenu du dossier courant. Taille obtenue : **182 Mo**.
-## 5. Création de l'image SD
-
+## 5. Création de la carte SD
 ```bash
 mkdir sdcard && cd sdcard
 sudo dd if=/dev/zero of=sdcard.img bs=1M count=2048
@@ -255,8 +296,7 @@ LABEL Linux Default
 **Q — Qu'est-ce qu'une image ?**
 Un fichier qui contient la **copie exacte, octet par octet, d'un disque entier** (table des partitions et contenu). Elle s'écrit sur un support physique avec `dd`.
 
-## 6. Test sur la carte
-
+## 6. Tester sur la carte
 ```bash
 lsblk -d -o NAME,SIZE,RM,MODEL     # carte SD identifiée : /dev/sdb (29,1 Go, amovible)
 sudo dd if=sdcard.img of=/dev/sdb bs=64K status=progress oflag=sync
@@ -738,6 +778,87 @@ button-counter ff205000.buttons: remove : 24 interruption(s) comptée(s)
 
 ---
 ## Étape 2 : contrôleur HDMI en stand-alone
+
+Projet Quartus séparé, `~/emb/tp4_hdmi`, **sans HPS** : si l'image ne s'affiche pas, le problème est forcément dans la partie HDMI.
+
+| Élément | Rôle |
+|---|---|
+| **ADV7513** | puce émettrice HDMI de la carte : reçoit les pixels en parallèle (24 bits RGB + synchros HS, VS, DE) et produit le signal HDMI. Configurée par **I2C** au démarrage |
+| `adv7513_config.vhd` + `i2c_write3.vhd` (fournis) | envoient 32 écritures I2C (adresse `0x72`, registre, donnée) ; une écriture non acquittée (NACK) est recommencée |
+| **PLL** | fabrique l'horloge pixel à partir des 50 MHz |
+| `hdmi_generator.vhd` (fourni) | compteurs qui parcourent l'écran : coordonnées x, y et synchros |
+| `hdmi_top.vhd` | top-level : PLL + configuration + générateur + **mire** (8 barres, dégradé de gris, cadre blanc) |
+
+**Horloge pixel du 720p60** : 1650 × 750 points par image (zone visible 1280 × 720 + zones de synchronisation) × 60 images/s = **74,25 MHz**.
+
+La PLL obtenue donne **74,242424 MHz** (= 50 × 49/33), soit 0,01 % d'écart (59,99 images/s), sans conséquence pour l'écran. La valeur exacte (50 × 297/200) demanderait un VCO à 1485 MHz, au-delà de ce que permet un FPGA de vitesse -7 en mode entier.
+
+LEDs de diagnostic : **LED1** = PLL verrouillée, **LED2** = horloge pixel active (clignote), **LED0** = ADV7513 configuré (les 32 écritures I2C acquittées).
+
+Affichage sur le PC grâce à un **boîtier de capture HDMI → USB** (MacroSilicon), vu comme une webcam :
+
+```bash
+v4l2-ctl --list-devices      # trouver le /dev/videoN du boîtier
+ffplay -f v4l2 -input_format mjpeg -video_size 1280x720 -i /dev/videoN
+```
+
+Résultat : les 3 LEDs sont correctes et la **mire** s'affiche (1280×720, 60 images/s).
+
+## Étape 3 : IP Sprites
+
+IP **écrite par nous** (`sprites.vhd`), vérifiée en simulation (GHDL) avant d'être testée sur la carte.
+
+### Carte des registres
+
+| Adresse (octets) | Registre |
+|---|---|
+| `0x000 + 16×i` | position du sprite *i* : X (bits 15–0), Y (bits 31–16) |
+| `0x004 + 16×i` | taille : largeur (15–0), hauteur (31–16) |
+| `0x008 + 16×i` | couleur RGB (23–0), bit 31 = **visible** |
+| `0x00C + 16×i` | réservé |
+| `0x400` | `CTRL` : écrire 1 = **COMMIT** ; lecture bit 0 = commit en attente |
+| `0x404` | `IRQ` : lecture = interruption en attente ; écrire 1 = acquittement |
+| `0x408` | `IRQ_ENABLE` |
+| `0x40C` | `FRAME_CNT` : nombre d'images depuis le reset |
+| `0x410` | `BG_COLOR` : couleur du fond |
+
+64 sprites × 4 mots = 1 Ko, comme demandé par le sujet ; les registres de contrôle sont placés juste après (espace total : 2 Ko).
+
+### Choix de conception
+
+- **Double tampon** : le HPS écrit dans des registres « shadow », puis écrit COMMIT. La copie vers les registres actifs a lieu au début du **blanking vertical** suivant (période où rien n'est dessiné) : l'image n'est jamais modifiée en cours d'affichage (pas de *tearing*).
+- **Deux domaines d'horloge** (Avalon à 50 MHz, pixels à 74,25 MHz) : les signaux de contrôle (COMMIT, top « nouvelle image ») traversent par des **synchroniseurs à 2 bascules**, qui évitent la **métastabilité** ; les données des sprites ne sont copiées que lorsqu'elles sont stables (le logiciel ne les modifie pas pendant un COMMIT en attente). Dans le `.sdc`, `set_clock_groups -asynchronous` indique au Timing Analyzer que les deux horloges sont indépendantes.
+- **Rendu en pipeline de 3 étages** : (1) pour les 64 sprites en parallèle, le pixel (x, y) est-il dans le rectangle ? (2) dans chaque groupe de 8, le sprite de plus petit numéro gagne ; (3) entre les groupes, le plus petit numéro gagne, sinon la couleur du fond. D'où `PIXEL_LATENCY => 3` pour `hdmi_generator`, qui retarde HS/VS/DE d'autant.
+- Les bords droit et bas (`x + largeur`, `y + hauteur`) sont calculés **au moment du COMMIT**, pour éviter des additions dans le chemin critique des pixels.
+- Une **interruption** est levée à chaque nouvelle image (pour le futur `read()` bloquant du jeu).
+
+### Vérification
+
+- **Simulation** : positions et bords exacts, priorité entre sprites, sprite invisible ignoré, rien d'affiché avant COMMIT, interruption et acquittement, déplacement d'un sprite.
+- **Timing** : slack de **+9,8 ns** sur l'horloge pixel (période 13,47 ns) et de +16,4 ns sur l'horloge 50 MHz ; 51 chaînes de synchronisation reconnues.
+- **Sur la carte**, en stand-alone : un module `sprite_demo.vhd` joue le rôle du HPS (il écrit 2 raquettes et une balle, puis déplace la balle à chaque interruption « nouvelle image »). Résultat : fond bleu nuit, deux raquettes, **balle qui rebondit**.
+
+Remarque : la compilation stand-alone n'utilise que 1088 registres, car `sprite_demo` n'écrit que les sprites 0 à 2 avec des valeurs constantes. Quartus supprime les sprites jamais écrits (**propagation de constantes**). Avec le HPS, les 64 sprites seront conservés.
+
+## Étape 3 bis : intégration dans le GHRD (en cours)
+
+- Composant **Sprites** (`sprites_hw.tcl`) : esclave Avalon de 2 Ko, sortie d'**interruption**, conduit `video` (`pix_clk`, `pix_reset_n`, `pix_x`, `pix_y`, `pix_new_frame`, `pix_rgb`).
+- Dans Platform Designer : `sprites_0` à l'adresse **`0x8000`–`0x87ff`** (donc `0xff208000` vu par l'ARM), interruption reliée à **`f2h_irq0`** (IRQ n°3 → SPI 43), conduit exporté (`sprites_0_video`). HDL généré.
+- `hdmi_path.vhd` regroupe la PLL, la configuration I2C et le générateur, à placer dans le top-level à côté de `soc_system`.
+
+Reste à faire : brancher `hdmi_path` dans le top-level, compiler, ajouter le nœud `sprites@ff208000` au device tree, écrire le driver (`read()` qui dort jusqu'à la prochaine image, comme dans l'annexe 1 du sujet), puis le jeu.
+
+## Problèmes rencontrés (TP4)
+
+| Problème | Cause | Solution |
+|---|---|---|
+| `encoder_0 : This module has no ports or interfaces` | Platform Designer avait gardé en mémoire une version **vide** du composant, créée pendant un essai avec le Component Editor | supprimer l'instance, fermer et rouvrir Platform Designer, l'ajouter à nouveau |
+| `encoder_0.encoder must be exported` | conduit non exporté | double-clic dans la colonne *Export* |
+| L'IP de la carte change à chaque démarrage | adresse attribuée par le DHCP du réseau de l'école | `ifconfig end0 \| grep inet` sur la carte avant chaque `scp` |
+| `i2c_write3` introuvable | fichier absent du dépôt du sujet au départ | ajouté ensuite par le professeur dans `tp/assets` |
+| Une ligne collée dans le `.qsf` (`-section_id Topset_global_assignment...`) | Quartus n'avait pas mis de retour à la ligne final ; et il **réécrit le `.qsf`** à la fermeture du projet | faire les réglages (fichiers, top-level) dans Quartus : *Project → Add/Remove Files* et *Assignments → Settings → General* |
+| La carte affiche toujours l'ancien design | `.rbf` non régénéré après la compilation | comparer les heures du `.sof` et du `.rbf`, et les empreintes `md5sum` sur le PC et sur la carte |
+| `ffplay` : boucle `VIDIOC_DQBUF: No such device` | le boîtier de capture s'est réinitialisé et a changé de numéro (`/dev/video0` → `/dev/video1`) | Ctrl+C, `v4l2-ctl --list-devices`, relancer avec le bon numéro |## Étape 2 : contrôleur HDMI en stand-alone
 
 Projet Quartus séparé, `~/emb/tp4_hdmi`, **sans HPS** : si l'image ne s'affiche pas, le problème est forcément dans la partie HDMI.
 
