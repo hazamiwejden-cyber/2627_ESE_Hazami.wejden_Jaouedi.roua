@@ -3,6 +3,7 @@
 ENSEA 3ESE — TP SoC-FPGA (2026-2027)
 
 **Elaboré par :** Wejden Hazami, Roua Jaouadi
+
 **Enseignant :** Laurent Fiack
 
 **Carte :** Terasic DE10-Nano, révision E
