@@ -761,10 +761,9 @@ cat /sys/class/fpga_bridge/*/state              # sur la carte, après installat
 
 Résultat : 4 × `enabled` (et `enabling bridge` dans le journal de démarrage).
 
-<img width="602" height="112" alt="image" src="https://github.com/user-attachments/assets/2a50b387-30e6-4e12-bd6d-f58d1250d213" />
+![Les 4 bridges sont définis dans socfpga.dtsi.](tp3_1_bridges.png)
 
-**Les 4 bridges sont définis dans socfpga.dtsi.**
-
+*Les 4 bridges sont définis dans socfpga.dtsi.*
 
 ## 3. Golden Hardware Reference Design (GHRD)
 
@@ -842,6 +841,10 @@ Dans `DE10_NANO_SoC_GHRD.v`, un **compteur** cadencé par l'horloge 50 MHz fait 
    | `ILC` | `0xff230000` | 256 |
 
    `0xff200000` = base du bridge lightweight `0xFF200000` + adresse `0x0` de `hps_0.h`.
+
+   ![Adresses et tailles des IP vues par l'ARM (soc_system.h).](tp3_2_adresses_ip.png)
+
+   *Adresses et tailles des IP vues par l'ARM (soc_system.h).*
 4. Nœud ajouté à la fin de `socfpga_cyclone5_de0_nano_soc.dts` :
    ```dts
    / {
@@ -927,6 +930,10 @@ button_counter: buttons@ff205000 {
 - **`interrupts`** : `0` = **SPI** (*Shared Peripheral Interrupt*, interruption de périphérique), `41` = numéro, `4` = déclenchement sur **niveau haut** (le PIO garde sa sortie à 1 tant que `edgecapture` n'est pas acquitté) ;
 - **Pourquoi pas `altr,pio-1.0` ?** Cette chaîne est déjà prise par le driver **`gpio-altera`**, compilé dans le noyau (`drivers/gpio/gpio-altera.c`, ligne 313) : il prendrait le matériel et notre module ne serait jamais appelé.
 
+![Nœud des boutons ajouté au device tree ; après compilation, 0x29 = 41.](tp3_3_device_tree_boutons.png)
+
+*Nœud des boutons ajouté au device tree ; après compilation, 0x29 = 41.*
+
 ### Module `button_counter.c`
 
 - `probe()` : `devm_platform_ioremap_resource`, `platform_get_irq`, masque à 0 et acquittement des événements en attente, `devm_request_irq`, puis **seulement à la fin** activation du masque. Si on activait l'interruption avant, elle pourrait arriver avant que tout soit prêt.
@@ -942,12 +949,11 @@ button_counter: interruption n°1 (boutons : 0x1)
 button-counter ff205000.buttons: remove : 24 interruption(s) comptée(s)
 ```
 
+![24 interruptions comptées par le module, et autant dans /proc/interrupts.](tp3_4_interruptions.png)
+
+*24 interruptions comptées par le module, et autant dans /proc/interrupts.*
+
 ### Questions
-
-<img width="893" height="672" alt="image" src="https://github.com/user-attachments/assets/5494d4c3-4aa4-43bd-919c-5f58e8fa2174" />
-
-**24 interruptions comptées par le module, et autant dans /proc/interrupts.**
-
 
 1. **Compteur du module et `/proc/interrupts` sont-ils identiques ?** Oui : **24 = 24**. Le noyau compte chaque appel du handler, et le handler compte chaque interruption traitée (`IRQ_HANDLED`). Les deux colonnes de `/proc/interrupts` sont les deux cœurs (toutes les interruptions vont sur CPU0). `49` est le numéro **Linux** (virtuel) ; `73` = 32 + 41 est le numéro **matériel** du GIC (les SPI commencent à 32).
 2. **Un appui, plusieurs interruptions ?** C'est le **rebond mécanique** : le contact oscille pendant quelques millisecondes et chaque front déclenche une interruption. Remèdes : en **matériel**, filtre RC + trigger de Schmitt, ou anti-rebond dans le FPGA (compteur de stabilité) ; en **logiciel**, ignorer les interruptions trop rapprochées (`jiffies`/`ktime`), ou masquer l'IRQ et la réactiver avec un timer.
@@ -1067,6 +1073,14 @@ nca-encoder ff207000.encoder: probe OK -> /dev/encoder1
 
 La boucle `while true; do echo "$(cat /dev/encoder0)  $(cat /dev/encoder1)"; sleep 0.3; done` montre deux positions **indépendantes**, et `rmmod` affiche la position finale de chaque instance (`position 10`, `position -10`).
 
+![Chargement du driver : /dev/encoder0 et /dev/encoder1, positions des deux encodeurs.](tp4_1_encodeurs.png)
+
+*Chargement du driver : /dev/encoder0 et /dev/encoder1, positions des deux encodeurs.*
+
+![Déchargement : position finale de chaque encodeur.](tp4_2_encodeurs_rmmod.png)
+
+*Déchargement : position finale de chaque encodeur.*
+
 ## Étape 2 : contrôleur HDMI en stand-alone
 
 Projet Quartus séparé, `~/emb/tp4_hdmi`, **sans HPS** : si l'image ne s'affiche pas, le problème est forcément dans la partie HDMI.
@@ -1093,6 +1107,10 @@ ffplay -f v4l2 -input_format mjpeg -video_size 1280x720 -i /dev/videoN
 ```
 
 Résultat : les 3 LEDs sont correctes et la **mire** s'affiche (1280×720, 60 images/s).
+
+![Mire HDMI 720p reçue sur le PC par le boîtier de capture.](tp4_3_mire_hdmi.png)
+
+*Mire HDMI 720p reçue sur le PC par le boîtier de capture.*
 
 ## Étape 3 : IP Sprites
 
@@ -1129,6 +1147,10 @@ IP **écrite par nous** (`sprites.vhd`), vérifiée en simulation (GHDL) avant d
 - **Sur la carte**, en stand-alone : un module `sprite_demo.vhd` joue le rôle du HPS (il écrit 2 raquettes et une balle, puis déplace la balle à chaque interruption « nouvelle image »). Résultat : fond bleu nuit, deux raquettes, **balle qui rebondit**.
 
 Remarque : la compilation stand-alone n'utilise que 1088 registres, car `sprite_demo` n'écrit que les sprites 0 à 2 avec des valeurs constantes. Quartus supprime les sprites jamais écrits (**propagation de constantes**). Avec le HPS, les 64 sprites sont conservés.
+
+![Démo stand-alone de l'IP sprites : deux raquettes et une balle.](tp4_4_sprites_demo.png)
+
+*Démo stand-alone de l'IP sprites : deux raquettes et une balle.*
 
 ## Étape 3 bis : intégration dans le GHRD
 
@@ -1185,6 +1207,10 @@ Boucle principale, une fois par image :
 4. un seul `pwrite()` de tous les registres des sprites, puis **COMMIT** : la nouvelle image est appliquée au blanking vertical suivant.
 
 Résultat : le jeu fonctionne sur l'écran HDMI ; `Ctrl+C` quitte proprement.
+
+![Le jeu final : raquettes, balle et mur de briques.](tp4_5_jeu.png)
+
+*Le jeu final : raquettes, balle et mur de briques.*
 
 
 | Risque d'erreur noyau au chargement d'un driver | device tree à jour mais bitstream ancien : le driver écrirait à une adresse vide | vérifier d'abord l'image HDMI avant l'`insmod` |
