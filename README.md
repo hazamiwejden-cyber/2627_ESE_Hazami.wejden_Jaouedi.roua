@@ -761,6 +761,11 @@ cat /sys/class/fpga_bridge/*/state              # sur la carte, après installat
 
 Résultat : 4 × `enabled` (et `enabling bridge` dans le journal de démarrage).
 
+<img width="602" height="112" alt="image" src="https://github.com/user-attachments/assets/2a50b387-30e6-4e12-bd6d-f58d1250d213" />
+
+**Les 4 bridges sont définis dans socfpga.dtsi.**
+
+
 ## 3. Golden Hardware Reference Design (GHRD)
 
 - Révision de la carte : **E** → téléchargement du CD-ROM correspondant, copie de `Demonstrations/SoC_FPGA/DE10_NANO_SoC_GHRD` dans `~/emb`.
@@ -938,6 +943,11 @@ button-counter ff205000.buttons: remove : 24 interruption(s) comptée(s)
 ```
 
 ### Questions
+
+<img width="893" height="672" alt="image" src="https://github.com/user-attachments/assets/5494d4c3-4aa4-43bd-919c-5f58e8fa2174" />
+
+**24 interruptions comptées par le module, et autant dans /proc/interrupts.**
+
 
 1. **Compteur du module et `/proc/interrupts` sont-ils identiques ?** Oui : **24 = 24**. Le noyau compte chaque appel du handler, et le handler compte chaque interruption traitée (`IRQ_HANDLED`). Les deux colonnes de `/proc/interrupts` sont les deux cœurs (toutes les interruptions vont sur CPU0). `49` est le numéro **Linux** (virtuel) ; `73` = 32 + 41 est le numéro **matériel** du GIC (les SPI commencent à 32).
 2. **Un appui, plusieurs interruptions ?** C'est le **rebond mécanique** : le contact oscille pendant quelques millisecondes et chaque front déclenche une interruption. Remèdes : en **matériel**, filtre RC + trigger de Schmitt, ou anti-rebond dans le FPGA (compteur de stabilité) ; en **logiciel**, ignorer les interruptions trop rapprochées (`jiffies`/`ktime`), ou masquer l'IRQ et la réactiver avec un timer.
