@@ -322,6 +322,14 @@ Vérifications :
 - `ping -c 3 8.8.8.8` → connexion Internet fonctionnelle
 - programme `hello, world` compilé avec `gcc` sur la carte et exécuté
 
+<img width="667" height="642" alt="image" src="https://github.com/user-attachments/assets/ac43ce65-9824-4fd4-a42a-1aab4e447fb8" />
+*Démarrage de la carte, adresse IP obtenue par DHCP (MAC fixée dans U-Boot) et test de connexion Internet.*
+
+<img width="802" height="426" alt="image" src="https://github.com/user-attachments/assets/9507a9c8-0f55-4830-8a55-9d8c81051ba6" />
+*Programme hello world compilé avec gcc et exécuté sur la carte.*
+
+
+
 
 
 ---
