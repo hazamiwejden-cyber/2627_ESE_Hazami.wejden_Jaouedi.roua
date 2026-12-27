@@ -1,10 +1,9 @@
 # TP Linux embarqué sur SoC-FPGA — DE10-Nano
 
 ENSEA 3ESE — TP SoC-FPGA (2026-2027)
+**Elaboré par :** Wejden Hazami, Roua Jaouadi
 
-**Elaboré par:** Wejden Hazami, Roua Jaouadi
-
-**Carte :** Terasic DE10-Nano, révision E 
+**Carte :** Terasic DE10-Nano, révision E
 
 
 ---
@@ -137,6 +136,8 @@ Puis nous avons ajouté la ligne `ethaddr` dans `include/configs/socfpga_common.
 	"ethaddr=26:f0:5e:45:1d:d8\0" \
 	BOOTENV
 ```
+
+
 
 **Q — Quels seraient les risques d'une adresse MAC aléatoire ?**
 Le serveur DHCP verrait une nouvelle machine à chaque démarrage : la carte recevrait une **adresse IP différente** à chaque fois (impossible de savoir où se connecter en ssh), le DHCP accumulerait des baux et pourrait **épuiser ses adresses**, et deux cartes pourraient tirer la même MAC et entrer en **conflit** sur le réseau.
