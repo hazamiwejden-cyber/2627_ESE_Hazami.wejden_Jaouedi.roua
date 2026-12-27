@@ -943,16 +943,6 @@ button-counter ff205000.buttons: remove : 24 interruption(s) comptée(s)
 4. **Pourquoi 41 n'apparaît-il pas dans le driver ?** `platform_get_irq()` lit la propriété `interrupts` du device tree. Pour l'IRQ n°3 de `f2h_irq0`, il suffit de mettre `interrupts = <0 43 4>` dans le device tree, **sans modifier le driver**.
 5. **Pourquoi afficher le compteur dans `remove` et pas dans `exit` ?** Le compteur est dans la structure **propre au device**, allouée dans `probe()` (`devm_kzalloc`) et libérée juste après `remove()`. `exit` ne fait que désenregistrer le driver et n'a pas accès aux devices ; un driver peut aussi gérer plusieurs devices, chacun avec son compteur.
 
-## Problèmes rencontrés (TP3)
-
-| Problème | Cause | Solution |
-|---|---|---|
-| Chenillard absent après la 1re compilation | projet compilé **avant** l'ajout des broches dans le `.qsf` | ajout des broches, recompilation |
-| `scp` bloqué, `Connection timed out` | lien Ethernet instable, puis carte sur un autre réseau : l'IP était passée de `192.168.88.33` à `10.112.x.x` (DHCP) | `cat /sys/class/net/end0/carrier` (1 = câble détecté), `ifconfig end0` **sur la carte** pour lire la nouvelle IP |
-| `ifconfig: command not found`, `Device "end0" does not exist` | commandes tapées sur le PC au lieu de la carte | taper dans minicom (`root@de10-wh:~#`) |
-| Écrasement possible de la sauvegarde `_orig.dtb` | le sujet refait `cp ... _orig.dtb` à chaque étape | sauvegardes sous des noms différents (`_bridges.dtb`...) |
-| `/dev/custom_leds` vide, LEDs sans réaction | deux commandes collées sur une ligne : `> /dev/custom_leds` a créé un **fichier ordinaire** alors que le module n'était pas chargé | `ls -l` (un vrai device commence par `c`), `rm /dev/custom_leds`, puis `insmod` |
-| Aucune interruption des boutons | appui sur les boutons du **HPS** au lieu de `KEY0`/`KEY1` (reliés au FPGA) | diagnostic avec un programme qui lit `data`/`edgecapture` via `/dev/mem`, puis appui sur les bons boutons |
 
 ---
 
@@ -1184,16 +1174,5 @@ Boucle principale, une fois par image :
 
 Résultat : le jeu fonctionne sur l'écran HDMI ; `Ctrl+C` quitte proprement.
 
-## Problèmes rencontrés (TP4)
 
-| Problème | Cause | Solution |
-|---|---|---|
-| `encoder_0 : This module has no ports or interfaces` | Platform Designer avait gardé en mémoire une version **vide** du composant, créée pendant un essai avec le Component Editor | supprimer l'instance, fermer et rouvrir Platform Designer, l'ajouter à nouveau |
-| `encoder_0.encoder must be exported` | conduit non exporté | double-clic dans la colonne *Export* |
-| L'IP de la carte change à chaque démarrage | adresse attribuée par le DHCP du réseau de l'école | `ifconfig end0 \| grep inet` sur la carte avant chaque `scp` |
-| `i2c_write3` introuvable | fichier absent du dépôt du sujet au départ | ajouté ensuite par le professeur dans `tp/assets` |
-| Une ligne collée dans le `.qsf` (`-section_id Topset_global_assignment...`) | Quartus n'avait pas mis de retour à la ligne final ; et il **réécrit le `.qsf`** à la fermeture du projet | faire les réglages (fichiers, top-level) dans Quartus : *Project → Add/Remove Files* et *Assignments → Settings → General* |
-| La carte affiche toujours l'ancien design | `.rbf` non régénéré après la compilation | comparer les heures du `.sof` et du `.rbf`, et les empreintes `md5sum` sur le PC et sur la carte |
-| `ffplay` : boucle `VIDIOC_DQBUF: No such device` | le boîtier de capture s'est réinitialisé et a changé de numéro (`/dev/video0` → `/dev/video1`) | Ctrl+C, `v4l2-ctl --list-devices`, relancer avec le bon numéro |
-| `Error (12006): ... undefined entity "hdmi_path"` | fichiers de `ip/hdmi/` non ajoutés au projet | `set_global_assignment -name VHDL_FILE ...` dans la console Tcl de Quartus, puis `export_assignments` |
 | Risque d'erreur noyau au chargement d'un driver | device tree à jour mais bitstream ancien : le driver écrirait à une adresse vide | vérifier d'abord l'image HDMI avant l'`insmod` |
