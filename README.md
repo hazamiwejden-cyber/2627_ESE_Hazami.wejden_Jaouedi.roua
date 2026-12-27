@@ -694,18 +694,6 @@ insmod led_proc.ko nom=vitesse   # le fichier s'appelle maintenant /proc/vitesse
 
 Résultat : `500` au départ, puis `100` après le `echo`, et la LED accélère immédiatement.
 
-## Problèmes rencontrés (TP2)
-
-| Problème | Cause | Solution |
-|---|---|---|
-| `ls: cannot access 'sys/class/leds/...'` | chemin **relatif** (sans `/` initial) | utiliser le chemin absolu `/sys/class/leds/...` |
-| `make: No targets specified and no makefile found` | `make` lancé sur la carte (après `ssh`) au lieu du PC | `exit` pour revenir sur le PC, vérifier l'invite |
-| `make` ne prend pas en compte les modifications | fichier non enregistré dans VS Code (`●` sur l'onglet) | `Ctrl+S` |
-| `scp` copie un fichier vers la carte elle-même | commande lancée depuis une session ssh imbriquée | revenir au PC avant d'utiliser `scp` |
-| `insmod: ... No such file or directory` | module non compilé ou non copié, ou `insmod` tapé sur le PC | `make`, `make install`, puis `insmod` **sur la carte** |
-| Carte SD écrasée par un autre groupe (hostname différent, mot de passe refusé) | cartes SD partagées entre les groupes | réécriture de l'image (`dd`), recopie de `extlinux.conf`, `ssh-keygen -R` puis `ssh-copy-id` |
-
-**Règle retenue :** toujours regarder l'invite avant de taper une commande. `[ese2@D060-PC6 ...]$` = PC (compiler, `scp`), `root@de10-wh:~#` = carte (`insmod`, `/sys`, `/dev`, `/proc`).
 
 ---
 ## 8. Interruptions : compteur d'appuis sur les boutons
@@ -768,16 +756,7 @@ button-counter ff205000.buttons: remove : 24 interruption(s) comptée(s)
 4. **Pourquoi 41 n'apparaît-il pas dans le driver ?** `platform_get_irq()` lit la propriété `interrupts` du device tree. Pour l'IRQ n°3 de `f2h_irq0`, il suffit de mettre `interrupts = <0 43 4>` dans le device tree, **sans modifier le driver**.
 5. **Pourquoi afficher le compteur dans `remove` et pas dans `exit` ?** Le compteur est dans la structure **propre au device**, allouée dans `probe()` (`devm_kzalloc`) et libérée juste après `remove()`. `exit` ne fait que désenregistrer le driver et n'a pas accès aux devices ; un driver peut aussi gérer plusieurs devices, chacun avec son compteur.
 
-## Problèmes rencontrés (TP3)
 
-| Problème | Cause | Solution |
-|---|---|---|
-| Chenillard absent après la 1re compilation | projet compilé **avant** l'ajout des broches dans le `.qsf` | ajout des broches, recompilation |
-| `scp` bloqué, `Connection timed out` | lien Ethernet instable, puis carte sur un autre réseau : l'IP était passée de `192.168.88.33` à `10.112.x.x` (DHCP) | `cat /sys/class/net/end0/carrier` (1 = câble détecté), `ifconfig end0` **sur la carte** pour lire la nouvelle IP |
-| `ifconfig: command not found`, `Device "end0" does not exist` | commandes tapées sur le PC au lieu de la carte | taper dans minicom (`root@de10-wh:~#`) |
-| Écrasement possible de la sauvegarde `_orig.dtb` | le sujet refait `cp ... _orig.dtb` à chaque étape | sauvegardes sous des noms différents (`_bridges.dtb`...) |
-| `/dev/custom_leds` vide, LEDs sans réaction | deux commandes collées sur une ligne : `> /dev/custom_leds` a créé un **fichier ordinaire** alors que le module n'était pas chargé | `ls -l` (un vrai device commence par `c`), `rm /dev/custom_leds`, puis `insmod` |
-| Aucune interruption des boutons | appui sur les boutons du **HPS** au lieu de `KEY0`/`KEY1` (reliés au FPGA) | diagnostic avec un programme qui lit `data`/`edgecapture` via `/dev/mem`, puis appui sur les bons boutons |
 
 ---
 ## Étape 2 : contrôleur HDMI en stand-alone
