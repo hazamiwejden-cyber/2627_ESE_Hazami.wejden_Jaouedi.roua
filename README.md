@@ -1211,6 +1211,3 @@ Résultat : le jeu fonctionne sur l'écran HDMI ; `Ctrl+C` quitte proprement.
 ![Le jeu final : raquettes, balle et mur de briques.](tp4_5_jeu.png)
 
 *Le jeu final : raquettes, balle et mur de briques.*
-
-
-| Risque d'erreur noyau au chargement d'un driver | device tree à jour mais bitstream ancien : le driver écrirait à une adresse vide | vérifier d'abord l'image HDMI avant l'`insmod` |
