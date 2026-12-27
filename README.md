@@ -322,16 +322,7 @@ Vérifications :
 - `ping -c 3 8.8.8.8` → connexion Internet fonctionnelle
 - programme `hello, world` compilé avec `gcc` sur la carte et exécuté
 
-## Problèmes rencontrés (TP1)
 
-| Problème | Cause | Solution |
-|---|---|---|
-| Dossier `assets_tp_linux` absent | nouveau compte (`ese2`) | téléchargement des sources avec `git clone --depth 1 -b <version>` |
-| `sudo: apt: command not found` | le PC est sous EndeavourOS (Arch), pas Debian | installation des outils avec `yay -S ...` |
-| `sudo` refuse le bon mot de passe | compte verrouillé par `faillock` après 3 erreurs | attente / redémarrage du PC |
-| `rootfs.tar.bz2` de 5,2 Go au lieu de 182 Mo | `tar ... .` lancé depuis `emb/` au lieu de `emb/rootfs/` : tout `emb` a été archivé | archive supprimée et refaite depuis `emb/rootfs` |
-| Lignes mélangées dans `fstab` et `interfaces` | collage de plusieurs lignes dans un `echo` | réécriture ligne par ligne avec `echo "..." >> fichier` |
-| U-Boot démarre en boucle sur le réseau (TFTP, `pxelinux.cfg`) | `extlinux/extlinux.conf` absent de la partition 1 (vérifié avec `ls mmc 0:1 extlinux` dans U-Boot) | fichier copié directement sur `/dev/sdb1` depuis le PC |
 
 ---
 
