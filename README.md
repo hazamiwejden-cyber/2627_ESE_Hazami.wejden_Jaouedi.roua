@@ -416,9 +416,11 @@ leds {
         linux,default-trigger = "heartbeat";
     };
 };
-<img width="601" height="147" alt="image" src="https://github.com/user-attachments/assets/41b3fc1e-a8ae-4615-be2e-a602c6e7a281" />
-*Nœud de la LED dans le device tree : port B, broche 24.*
+```
 
+<img width="601" height="147" alt="image" src="https://github.com/user-attachments/assets/41b3fc1e-a8ae-4615-be2e-a602c6e7a281" />
+
+*Nœud de la LED dans le device tree : port B, broche 24.*
 
 ```
 
@@ -439,13 +441,11 @@ grep -n "include" socfpga_cyclone5.dtsi
 ```bash
 grep -n "portb:" socfpga.dtsi     # → ligne 638 : portb: gpio-controller@0
 grep -n "gpio@" socfpga.dtsi      # → 608 gpio0@ff708000, 629 gpio1@ff709000, 650 gpio2@ff70a000
-
-<img width="637" height="137" alt="image" src="https://github.com/user-attachments/assets/f6b2a249-7470-4d2b-bde9-c67606f8627d" />
-*Le port B se trouve dans le contrôleur gpio1, à l'adresse 0xFF709000.*
-
 ```
 
-`portb` (ligne 638) se trouve dans le contrôleur `gpio1` (ligne 629) : **adresse `0xFF709000`**. Le contrôleur est un `snps,dw-apb-gpio` :
+<img width="637" height="137" alt="image" src="https://github.com/user-attachments/assets/f6b2a249-7470-4d2b-bde9-c67606f8627d" />
+
+*Le port B se trouve dans le contrôleur gpio1, à l'adresse 0xFF709000.*
 
 | Registre | Offset | Rôle |
 |---|---|---|
