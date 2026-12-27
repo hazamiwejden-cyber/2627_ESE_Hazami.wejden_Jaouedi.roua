@@ -340,7 +340,7 @@ Vérifications :
 
 ## Environnement de travail
 
-- Code écrit sur le PC dans **VS Code** (`~/Documents/tp2`), compilé avec le **compilateur croisé**, copié sur la carte avec **`scp`**, exécuté sur la carte via **`ssh`**.
+- Code écrit sur le PC dans **VS Code** (`~/Documents/tp2`), compilé avec le compilé avec le gcc pour ARM, copié sur la carte avec **`scp`**, exécuté sur la carte via **`ssh`**.
 - **Clé ssh** pour ne plus saisir le mot de passe :
   ```bash
   ssh-keygen -t ed25519
@@ -365,7 +365,7 @@ Vérifications :
   ```
   Utilisation : `make`, puis `make install`.
 
-## 1. LED par son driver (`/sys/class/leds`)
+### Accès à la LED à l'aide de son driver
 
 Le driver `leds-gpio` expose la LED sous forme de fichiers :
 
@@ -402,8 +402,7 @@ int main(void)
 
 `open` et `write` sont des **appels système** : le programme demande au noyau d'écrire dans le fichier, le noyau transmet au driver, qui pilote le GPIO. Le programme ne touche jamais le matériel lui-même.
 
-## 2. LED par son adresse (mmap)
-
+### Accès à la LED par son adresse
 **Q1 / Q2 / Q3 — Port et broche de la LED**
 
 Dans `linux-socfpga/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de0_nano_soc.dts` :
@@ -492,8 +491,7 @@ Un programme ne voit que des **adresses virtuelles** (traduites par la MMU). `mm
 - une erreur d'adresse peut faire planter le système ;
 - code **non portable**, lié aux adresses physiques de cette carte ;
 - pas de gestion des interruptions ni du partage entre processus.
-## 3. Premier module noyau
-
+### Test de la chaine de compilation
 ```bash
 export CROSS_COMPILE=~/emb/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-linux-gnueabihf/bin/arm-none-linux-gnueabihf-
 export ARCH=arm
@@ -555,8 +553,7 @@ Tests sur la carte :
 | `dmesg \| tail` | journal du noyau → `Hello world ! Module charge.` |
 | `rmmod hello` | décharge le module → `Bye bye ! Module decharge.` |
 
-## 4. Module : accès à la LED (ioremap)
-
+### Accès à la LED
 Dans le noyau, l'équivalent de `mmap` est **`ioremap`**, qui relie l'adresse physique du périphérique à une adresse virtuelle du noyau.
 
 **Q3 — Include nécessaire pour `ioremap` :** `#include <linux/io.h>` (déclare `ioremap`, `iounmap`, `ioread32`, `iowrite32`).
@@ -592,8 +589,7 @@ static void __exit led_exit(void)
 
 Résultat : la LED s'allume à `insmod led.ko` et s'éteint à `rmmod led`.
 
-## 5. Ajout d'un timer
-
+### Ajout d'un timer
 Une boucle infinie ou `sleep()` bloquerait le noyau : on utilise un **timer noyau** dont le *callback* inverse la LED puis se reprogramme.
 
 Fonctions actuelles (celles du cours, `init_timer` / `setup_timer` / `del_timer`, sont obsolètes dans le noyau 7.0) :
@@ -619,8 +615,7 @@ Le timer est **supprimé dans la fonction de sortie** : sans cela, après `rmmod
 
 Résultat : `insmod led_timer.ko` → la LED clignote à 500 ms, le terminal reste libre ; `rmmod led_timer` → arrêt propre (`led_timer: demarre` / `led_timer: arrete` dans `dmesg`).
 
-## 6. Modification de la période (procfs)
-
+### Modification de la périodeF
 `/proc` est un **système de fichiers virtuel** : ses fichiers n'existent pas sur le disque, chaque lecture ou écriture appelle une fonction du noyau. Le module `led_proc.c` y crée un fichier qui permet de **lire et de modifier la période** du clignotement pendant que le module tourne.
 
 Le nom du fichier est choisi par un **paramètre de module** :
